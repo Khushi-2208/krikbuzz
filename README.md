@@ -1,6 +1,6 @@
 ﻿# Krikbuzz Live
 
-Next.js, React, TypeScript, Express, ws and PostgreSQL. Run one long-lived Node process with WebSocket upgrades enabled.
+Next.js App Router, React, TypeScript, ws and PostgreSQL. REST handlers live in `src/app/api`, shared server helpers in `src/lib` and reusable views in `src/components`. Run one long-lived Node process with WebSocket upgrades enabled. The npm scripts launch `server.mjs` so the routes share the database connection, simulator queue and WebSocket hub. Direct `next dev` and `next start` commands skip this initialization.
 
 ## Run
 
@@ -18,7 +18,9 @@ Keep .env.local private. Restart after changes.
 
 Tables are initialized on startup. Changing DATABASE_URL selects a separate database. To import the original match.sqlite snapshot into an empty target, stop the server and run node --env-file=.env.local migrate.mjs before first launch. This preserves the source and includes accounts and sessions. It does not transfer subsequent PGlite changes.
 
-Sign up in the browser. Verify account ownership before running node --env-file=.env.local admin.mjs fan@example.com with the actual email. The server checks roles for POST /api/matches/demo/simulate. Tokens expire after 24 hours. Browser sign-out clears the local token.
+Sign up in the browser. New accounts are fans. To grant admin access, verify account ownership and run `npm run admin -- fan@example.com` with the account email from the project directory. Stop the server first if using local PGlite, then restart it. Sign out and back in to see **Admin controls**. **Simulate next ball** adds one delivery to the running demo for everyone. Automatic deliveries continue.
+
+The simulation endpoint checks the database role on every request. Missing or invalid tokens receive HTTP 401 and fans receive HTTP 403. Tokens expire after 24 hours. Browser sign-out clears the local token.
 
 ## Demo
 
