@@ -49,17 +49,19 @@ export function LiveScores() {
         </small>
       </h2>
       {!data ? (
-        <div className="body">Checking for matches…</div>
+        <div className="body shimmer" role="status">
+          Checking for live matches...
+        </div>
       ) : (
         <>
           {data.status === "disabled" ? (
             <div className="body">
-              Set CRICKET_API_KEY in .env.local to connect real scores.
+              Live scores are offline. Try the simulation below.
             </div>
           ) : data.status === "unavailable" ? (
             <div className="body" role="alert">
-              Scores unavailable. Check your CricketData key and quota. Any
-              scores shown are from the last successful update.
+              Scores unavailable. Retrying automatically.{" "}
+              {data.matches.length > 0 && "Showing the last available scores."}
             </div>
           ) : !data.matches.length ? (
             <div className="body">No matches in progress on CricketData.</div>
@@ -70,10 +72,10 @@ export function LiveScores() {
                 <div key={m.id}>
                   <b>{m.name}</b>
                   {m.score.map((x, i) => (
-                    <div key={i}>
+                    <div className="innings" key={i}>
                       {x.inning}{" "}
-                      <strong>
-                        {x.r}/{x.w} ({x.o} ov)
+                      <strong key={[x.r, x.w, x.o].join("-")}>
+                        {x.r}/{x.w} <span>{x.o} ov</span>
                       </strong>
                     </div>
                   ))}

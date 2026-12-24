@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
+<defs>
+<linearGradient id="grass" x2="0" y2="1"><stop stop-color="#5bbf72"/><stop offset="1" stop-color="#063834"/></linearGradient>
+<linearGradient id="wood"><stop stop-color="#b87834"/><stop offset=".45" stop-color="#ffefb5"/><stop offset="1" stop-color="#ac6424"/></linearGradient>
+<pattern id="crowd" width="37" height="15" patternUnits="userSpaceOnUse"><path stroke="#79bebe" stroke-width="3" stroke-dasharray="3 7 2 5 4 9" d="M0 2H37M-6 10H37"/><circle cx="8" cy="7" r="2" fill="#fffaca"/></pattern>
+<radialGradient id="halo"><stop stop-color="#dcffff"/><stop offset="1" stop-color="#96fff8" stop-opacity="0"/></radialGradient>
+<pattern id="bulbs" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="5" cy="5" r="4" fill="white"/></pattern>
+<g id="tower"><path stroke="#407077" stroke-width="9" d="M0 0V170"/><circle r="85" fill="url(#halo)"/><path fill="url(#bulbs)" d="M-40 -20H40V20H-40Z"/></g>
+</defs>
+<use href="#tower" transform="translate(85 84) rotate(-12)"/><use href="#tower" transform="translate(645 120) scale(.7)"/><use href="#tower" transform="translate(1360 85) rotate(12)"/>
+<path fill="#072333" stroke="#61e2cf" stroke-width="3" d="M0 120Q720 254 1440 120V270H0Z"/>
+<path fill="url(#crowd)" opacity=".65" d="M0 133Q720 267 1440 133V244H0Z"/>
+<path fill="none" stroke="#0b5658" stroke-width="9" d="M0 170Q720 272 1440 170"/>
+<ellipse cx="720" cy="348" rx="1000" ry="119" fill="url(#grass)" stroke="#caff99" stroke-width="3"/>
+<path fill="#043832" opacity=".23" d="M0 320L490 232L530 232L190 320M730 320L660 230H700L980 320M1440 320L850 230H800L1200 320"/>
+<path fill="#b19054" d="M210 320L547 237H599L525 320"/>
+<path stroke="ivory" stroke-width="4" d="M232 296H582"/>
+<ellipse cx="405" cy="305" rx="105" ry="7" fill="#001923" opacity=".5"/>
+
+<g fill="url(#wood)"><rect x="336" y="151" width="13" height="155" rx="4"/><rect x="369" y="151" width="13" height="155" rx="4"/><rect x="402" y="151" width="13" height="155" rx="4"/></g>
+<path stroke="#ffdb85" stroke-width="7" stroke-dasharray="32 3" d="M342 149H409"/>
+<g transform="translate(435 245)"><svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><defs><radialGradient id="red" cx=".32" cy=".24" r=".78"><stop stop-color="#ff8179"/><stop offset=".45" stop-color="#ed2341"/><stop offset="1" stop-color="#800621"/></radialGradient></defs><circle cx="32" cy="32" r="32" fill="url(#red)"/><g fill="none" stroke="#fff4da" stroke-width="2.5"><path d="M9 10Q24 40 55 54"/><path stroke-dasharray="4 2" d="M13 7Q28 37 58 50M6 14Q20 44 51 57"/></g></svg></g></svg>

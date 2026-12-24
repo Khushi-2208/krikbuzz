@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from "react";
 import {
   Activity,
+  ArrowRight,
   Send,
   Target,
   Trophy,
@@ -30,6 +31,7 @@ type Ball = {
 type Message = { id: number; name: string; text: string };
 type Rank = { id: number; name: string; points: number };
 import { AdminControls } from "@/components/AdminControls";
+import Loading from "./loading";
 import { LiveScores } from "@/components/LiveScores";
 type Auth = {
   token: string;
@@ -69,19 +71,175 @@ function Chip({ value }: { value: Ball["outcome"] }) {
   );
 }
 export default function Home() {
+  const [auth, setAuth] = useState<Auth | null | undefined>(null),
+    [signup, setSignup] = useState(false),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    async function restore() {
+      try {
+        if (!sessionStorage.getItem("auth")) return;
+        setAuth(undefined);
+        const { user } = await request("/api/auth/session");
+        if (active)
+          setAuth(
+            user
+              ? {
+                  user,
+                  token: JSON.parse(sessionStorage.getItem("auth")!).token,
+                }
+              : null,
+          );
+      } catch {
+        if (active) {
+          setError("Please sign in again.");
+          setAuth(null);
+        }
+      }
+    }
+    restore();
+    return () => {
+      active = false;
+    };
+  }, []);
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (auth === undefined) return <Loading />;
+  if (auth)
+    return (
+      <Centre
+        auth={auth}
+        signOut={() => {
+          sessionStorage.removeItem("auth");
+          setSignup(false);
+          setAuth(null);
+        }}
+      />
+    );
+  return (
+    <div className="ground">
+      <nav>
+        <strong>
+          <i />
+          krikbuzz
+        </strong>
+      </nav>
+      <main className="gate">
+        <div className="pitch">
+          <div className="kicker">
+            <Radio size={18} /> CRICKET MATCH CENTRE
+          </div>
+          <h1>
+            Every ball.
+            <br />
+            <span>Every roar.</span>
+          </h1>
+          <p>
+            Follow live scores, predict the next over and join the fan chat.
+          </p>
+        </div>
+        <section className="access">
+          <h2>{signup ? "Create account" : "Welcome back"}</h2>
+          <p>
+            {signup
+              ? "Join the Krikbuzz fan community."
+              : "Sign in to enter the match centre."}
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const data = Object.fromEntries(new FormData(e.currentTarget));
+              run(async () => {
+                const result = await request(
+                  "/api/auth/" + (signup ? "signup" : "login"),
+                  data,
+                );
+                sessionStorage.setItem("auth", JSON.stringify(result));
+                setAuth(result);
+              });
+            }}
+          >
+            {signup && (
+              <input
+                required
+                name="name"
+                placeholder="Display name"
+                aria-label="Display name"
+                maxLength={30}
+              />
+            )}
+            <input
+              required
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="Email address"
+              aria-label="Email"
+            />
+            <input
+              required
+              name="password"
+              type="password"
+              autoComplete={signup ? "new-password" : "current-password"}
+              minLength={6}
+              placeholder="Password"
+              aria-label="Password"
+            />
+            {error && <div role="alert">{error}</div>}
+            <button disabled={busy}>
+              {busy ? "Please wait..." : signup ? "Create account" : "Sign in"}{" "}
+              <ArrowRight size={18} />
+            </button>
+            <button
+              disabled={busy}
+              type="button"
+              onClick={() => {
+                setSignup(!signup);
+                setError("");
+              }}
+            >
+              {signup ? "Already registered? Sign in" : "New fan? Sign up"}
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+  );
+}
+function Centre({ auth, signOut }: { auth: Auth; signOut: () => void }) {
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const [balls, setBalls] = useState<Ball[]>([]),
     [online, setOnline] = useState(false),
     [messages, setMessages] = useState<Message[]>([]),
     [board, setBoard] = useState<Rank[]>([]),
-    [auth, setAuth] = useState<Auth | null>(null),
-    [signup, setSignup] = useState(false),
     [error, setError] = useState(""),
     [answer, setAnswer] = useState(""),
     [pick, setPick] = useState(""),
     [tab, setTab] = useState("Fan chat"),
     [busy, setBusy] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null),
-    chat = useRef<HTMLDivElement>(null);
+  const chat = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let closed = false,
       socket: WebSocket | undefined,
@@ -95,19 +253,13 @@ export default function Home() {
     }
     async function connect() {
       try {
-        setAuth(JSON.parse(sessionStorage.getItem("auth") || "null"));
         setPick(sessionStorage.getItem("pick") || "");
-        if (since < 0)
-          since = Math.max(
-            0,
-            (await request("/api/matches")).matches[0].last.seq - 160,
-          );
         if (closed) return;
         socket = new WebSocket(
           (location.protocol === "https:" ? "wss://" : "ws://") +
             location.host +
             "/ws?matchId=demo&since=" +
-            since,
+            (since < 0 ? "recent" : since),
         );
         socket.onopen = async () => {
           setOnline(true);
@@ -126,6 +278,11 @@ export default function Home() {
         socket.onmessage = (e) => {
           if (closed) return;
           const item = JSON.parse(e.data);
+          if (item.type === "history") {
+            since = item.balls.at(-1)?.seq ?? 0;
+            setBalls(item.balls);
+            return;
+          }
           if (item.type === "ball" && item.seq > since) {
             since = item.seq;
             setBalls((old) => [...old.slice(-159), item]);
@@ -157,10 +314,23 @@ export default function Home() {
   const b = balls.at(-1);
   if (!b)
     return (
-      <main>
-        <LiveScores />
-        <div role="status">Connecting to the demo…</div>
-      </main>
+      <>
+        <header>
+          <nav>
+            <strong>
+              <i />
+              krikbuzz
+            </strong>
+            <button onClick={signOut}>Sign out</button>
+          </nav>
+        </header>
+        <main>
+          <LiveScores />
+          <div className="waiting" role="status">
+            <i /> Connecting to the simulation...
+          </div>
+        </main>
+      </>
     );
   const next = upcoming(b),
     key = [auth?.user.id, next.game, next.innings, next.over].join("-") + ":";
@@ -168,22 +338,6 @@ export default function Home() {
     (x) => x.game === b.game && x.innings === b.innings,
   );
   const india = b.innings === 1;
-  function login() {
-    setError("");
-    dialog.current?.showModal();
-  }
-  async function run(action: () => Promise<void>, publicAction = false) {
-    if (!auth && !publicAction) return login();
-    setBusy(true);
-    setError("");
-    try {
-      await action();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
   return (
     <>
       <header>
@@ -195,16 +349,9 @@ export default function Home() {
           <span className="navlabel">
             <Radio size={17} /> Match centre
           </span>
-          <button
-            onClick={() => {
-              if (auth) {
-                sessionStorage.removeItem("auth");
-                setAuth(null);
-              } else login();
-            }}
-          >
+          <button onClick={signOut}>
             <UserRound size={16} />
-            {auth ? auth.user.name + " · Sign out" : "Sign in"}
+            {auth.user.name} / Sign out
           </button>
         </nav>
       </header>
@@ -229,7 +376,7 @@ export default function Home() {
                 </span>
                 {india ? "India" : "Australia"} <em>BAT</em>
               </div>
-              <div className="score" aria-live="polite">
+              <div key={b.seq} className="score" aria-live="polite">
                 {b.total}
                 <span>/{b.wickets}</span>{" "}
                 <small>
@@ -240,6 +387,11 @@ export default function Home() {
                 Run rate <b>{b.runRate}</b> &nbsp;{" "}
                 {india ? "vs Australia" : "Target " + b.target}
               </div>
+              <progress
+                aria-label="Innings progress"
+                max={120}
+                value={b.legalBalls}
+              />
               <div className="recent">
                 <label>OVER {b.over}</label>
                 {current
@@ -408,67 +560,6 @@ export default function Home() {
             {error} <X />
           </button>
         )}
-        <dialog ref={dialog} onClose={() => setError("")}>
-          <button
-            className="close"
-            aria-label="Close"
-            onClick={() => dialog.current?.close()}
-          >
-            <X />
-          </button>
-          <h2>{signup ? "Create account" : "Sign in"}</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = Object.fromEntries(new FormData(e.currentTarget));
-              run(async () => {
-                const result = await request(
-                  "/api/auth/" + (signup ? "signup" : "login"),
-                  data,
-                );
-                sessionStorage.setItem("auth", JSON.stringify(result));
-                setAuth(result);
-                dialog.current?.close();
-              }, true);
-            }}
-          >
-            {signup && (
-              <input
-                required
-                name="name"
-                placeholder="Display name"
-                aria-label="Display name"
-                maxLength={30}
-              />
-            )}
-            <input
-              required
-              name="email"
-              type="email"
-              placeholder="Email"
-              aria-label="Email"
-            />
-            <input
-              required
-              name="password"
-              type="password"
-              minLength={6}
-              placeholder="Password"
-              aria-label="Password"
-            />
-            {error && <div role="alert">{error}</div>}
-            <button disabled={busy}>{signup ? "Sign up" : "Sign in"}</button>
-            <button
-              type="button"
-              onClick={() => {
-                setSignup(!signup);
-                setError("");
-              }}
-            >
-              {signup ? "Already registered? Sign in" : "New fan? Sign up"}
-            </button>
-          </form>
-        </dialog>
       </main>
     </>
   );

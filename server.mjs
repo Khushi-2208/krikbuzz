@@ -5,7 +5,9 @@ import { scores, ai } from "./providers.mjs";
 import { WebSocketServer } from "ws";
 import { deliver, points, buckets } from "./game.mjs";
 
-await initialize();
+const port = Number(process.env.PORT || 3000);
+const site = next({ dev: process.argv.includes("--dev"), port });
+await Promise.all([site.prepare(), initialize()]);
 
 const hub = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 function broadcast(event) {
@@ -122,16 +124,16 @@ process.krikbuzz = {
   scores,
   current: () => last,
 };
-const port = Number(process.env.PORT || 3000);
-const site = next({ dev: process.argv.includes("--dev"), port });
-await site.prepare();
 const handle = site.getRequestHandler();
 const server = createServer((req, res) => handle(req, res));
 server.on("upgrade", (req, socket, head) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname !== "/ws")
     return site.getUpgradeHandler()(req, socket, head);
-  const since = Number(url.searchParams.get("since") || 0);
+  const recent = url.searchParams.get("since") === "recent";
+  const since = recent
+    ? Math.max(0, last.seq - 160)
+    : Number(url.searchParams.get("since") || 0);
   if (
     url.searchParams.get("matchId") !== "demo" ||
     !Number.isSafeInteger(since) ||
@@ -145,7 +147,8 @@ server.on("upgrade", (req, socket, head) => {
     ws.queue = [];
     history(since, until)
       .then((rows) => {
-        for (const b of rows) ws.send(JSON.stringify(b));
+        if (recent) ws.send(JSON.stringify({ type: "history", balls: rows }));
+        else for (const b of rows) ws.send(JSON.stringify(b));
         for (const data of ws.queue) ws.send(data);
         delete ws.queue;
       })
