@@ -31,9 +31,10 @@ type Ball = {
 type Message = { id: number; name: string; text: string };
 type Rank = { id: number; name: string; points: number };
 import { AdminControls } from "@/components/AdminControls";
+import AnimatedLoader from "./loading";
 import Platform from "@/components/Platform";
 import { LiveScores } from "@/components/LiveScores";
-import { type Auth, request } from "@/lib/client";
+import { type Auth, request, storedToken } from "@/lib/client";
 function merge<T extends { id: number }>(items: T[]) {
   return [...new Map(items.map((item) => [item.id, item])).values()]
     .sort((a, b) => a.id - b.id)
@@ -51,34 +52,6 @@ export default function Home() {
     [page, setPage] = useState("home"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
-  useEffect(() => {
-    let active = true;
-    async function restore() {
-      try {
-        if (!sessionStorage.getItem("auth")) return;
-        setAuth(undefined);
-        const { user } = await request("/api/auth/session");
-        if (active)
-          setAuth(
-            user
-              ? {
-                  user,
-                  token: JSON.parse(sessionStorage.getItem("auth")!).token,
-                }
-              : null,
-          );
-      } catch {
-        if (active) {
-          setError("Please sign in again.");
-          setAuth(null);
-        }
-      }
-    }
-    restore();
-    return () => {
-      active = false;
-    };
-  }, []);
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -91,53 +64,91 @@ export default function Home() {
     }
   }
 
+  const destination = useRef("dashboard");
   useEffect(() => {
-    const sync = () => {
+    let version = 0;
+    let expiry: ReturnType<typeof setTimeout>;
+    async function sync() {
+      const check = ++version;
+      clearTimeout(expiry);
       const path = location.hash.slice(1);
-      setPage(
+      const next =
         /^(home|dashboard|community|chat[0-5]|match[0-5]|matches|arena|stats(-[a-zA-Z]+)?|predictions|settings|profile|login|signup|room)$/.test(
           path,
         )
           ? path
-          : "home",
-      );
+          : "home";
+      const form = next === "login" || next === "signup";
+      const gated = !form && next !== "home";
+      if (gated) destination.current = next;
+      if (next === "home") destination.current = "dashboard";
+      const token = storedToken();
+      if (token) {
+        try {
+          const { user, remainingMs } = await request("/api/auth/session");
+          if (check !== version || token !== storedToken()) return;
+          if (user && remainingMs > 0) {
+            setAuth({ user, token });
+            setPage(form ? destination.current : next);
+            if (form) history.replaceState(null, "", "#" + destination.current);
+            expiry = setTimeout(() => {
+              if (token === storedToken()) sessionStorage.removeItem("auth");
+              void sync();
+            }, remainingMs);
+            return;
+          }
+          sessionStorage.removeItem("auth");
+        } catch {
+          if (check !== version) return;
+          setError("Could not verify your session. Please sign in again.");
+        }
+      }
+      setAuth(null);
+      if (gated) history.replaceState(null, "", "#login");
+      setPage(gated ? "login" : next);
+    }
+    function navigate() {
       window.scrollTo(0, 0);
       setError("");
+      void sync();
+    }
+    navigate();
+    window.addEventListener("hashchange", navigate);
+    window.addEventListener("focus", sync);
+    window.addEventListener("pageshow", sync);
+    return () => {
+      ++version;
+      clearTimeout(expiry);
+      window.removeEventListener("hashchange", navigate);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("pageshow", sync);
     };
-    sync();
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
   }, []);
+  function logout() {
+    const token = storedToken();
+    sessionStorage.removeItem("auth");
+    setAuth(null);
+    setPage("home");
+    location.hash = "home";
+    if (token)
+      void fetch("/api/auth/session", {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + token },
+        keepalive: true,
+      }).catch(() => setError("Server sign-out failed."));
+  }
   const signup = page === "signup";
-  if (
-    (page !== "room" && !["login", "signup"].includes(page)) ||
-    (auth && page !== "room")
-  )
-    return (
-      <Platform
-        page={auth && ["login", "signup"].includes(page) ? "dashboard" : page}
-        auth={auth}
-        logout={() => {
-          sessionStorage.removeItem("auth");
-          setAuth(null);
-          location.hash = "home";
-        }}
-      />
-    );
-  if (auth)
-    return (
-      <div className="legacy">
-        <a href="#dashboard">← Dashboard</a>
-        <Centre
-          auth={auth}
-          signOut={() => {
-            sessionStorage.removeItem("auth");
-            location.hash = "home";
-            setAuth(null);
-          }}
-        />
-      </div>
-    );
+  if (!signup && page !== "login") {
+    if (page !== "home" && !auth) return <AnimatedLoader />;
+    if (page === "room" && auth)
+      return (
+        <div className="legacy">
+          <a href="#dashboard">← Dashboard</a>
+          <Centre auth={auth} signOut={logout} />
+        </div>
+      );
+    return <Platform page={page} auth={auth} logout={logout} />;
+  }
   return (
     <div className="ground">
       <a href="#home">← Back to home</a>
@@ -166,7 +177,7 @@ export default function Home() {
           <p>
             {signup
               ? "Join the Krikbuzz fan community."
-              : "Sign in to enter the match centre."}
+              : "Sign in to access your cricket dashboard."}
           </p>
           <form
             onSubmit={(e) => {
@@ -178,8 +189,8 @@ export default function Home() {
                   data,
                 );
                 sessionStorage.setItem("auth", JSON.stringify(result));
-                setAuth(result);
-                location.hash = page === "room" ? "room" : "dashboard";
+
+                location.replace("#" + destination.current);
               });
             }}
           >

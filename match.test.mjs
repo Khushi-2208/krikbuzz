@@ -68,6 +68,10 @@ test("production API and 50 live clients", { timeout: 45000 }, async (t) => {
     return json;
   }
   assert.equal((await fetch(origin)).status, 200);
+  assert.equal((await call("auth/session")).user, null);
+  token = "forged";
+  assert.equal((await call("auth/session")).user, null);
+  token = "";
   assert.deepEqual(await call("health"), { status: "ok" });
   for (const path of ["simulate", "predictions", "chat", "ask"])
     await call(path, {}, 401);
@@ -163,4 +167,14 @@ test("production API and 50 live clients", { timeout: 45000 }, async (t) => {
   assert.ok(balls.at(-1).seq >= ball.seq);
   balls.forEach((item, i) => assert.equal(item.seq, m.last.seq + i + 1));
   await stream(m.last.seq, balls.length + 1);
+  const session = await call("auth/session");
+  assert.equal(session.user.id, signup.user.id);
+  assert.ok(session.remainingMs > 0);
+  const logout = await fetch(origin + "/api/auth/session", {
+    method: "DELETE",
+    headers: { Authorization: "Bearer " + token },
+  });
+  assert.equal(logout.status, 200);
+  assert.equal((await call("auth/session")).user, null);
+  await call("simulate", {}, 401);
 });
