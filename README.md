@@ -197,7 +197,7 @@ Run `npm run build` followed by `npm start`. Use one long-lived Node.js process 
 
 ---
 
-## 15. License
+## License
 
 This project is licensed under the **MIT License**.
 
