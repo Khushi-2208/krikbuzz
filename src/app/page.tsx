@@ -31,33 +31,9 @@ type Ball = {
 type Message = { id: number; name: string; text: string };
 type Rank = { id: number; name: string; points: number };
 import { AdminControls } from "@/components/AdminControls";
-import Loading from "./loading";
+import Platform from "@/components/Platform";
 import { LiveScores } from "@/components/LiveScores";
-type Auth = {
-  token: string;
-  user: { name: string; id: number; role: "admin" | "fan" };
-};
-const base = "/api/matches/demo/";
-async function request(path: string, body?: object) {
-  const session = JSON.parse(sessionStorage.getItem("auth") || "null");
-  const response = await fetch(path.startsWith("/") ? path : base + path, {
-    method: body ? "POST" : "GET",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + session?.token,
-    },
-    body: JSON.stringify(body),
-  });
-  const value = await response.json();
-  if (!response.ok) {
-    if (response.status === 401 && session) {
-      sessionStorage.removeItem("auth");
-      location.reload();
-    }
-    throw Error(value.error || "Request failed");
-  }
-  return value;
-}
+import { type Auth, request } from "@/lib/client";
 function merge<T extends { id: number }>(items: T[]) {
   return [...new Map(items.map((item) => [item.id, item])).values()]
     .sort((a, b) => a.id - b.id)
@@ -72,7 +48,7 @@ function Chip({ value }: { value: Ball["outcome"] }) {
 }
 export default function Home() {
   const [auth, setAuth] = useState<Auth | null | undefined>(null),
-    [signup, setSignup] = useState(false),
+    [page, setPage] = useState("home"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
   useEffect(() => {
@@ -115,20 +91,56 @@ export default function Home() {
     }
   }
 
-  if (auth === undefined) return <Loading />;
-  if (auth)
+  useEffect(() => {
+    const sync = () => {
+      const path = location.hash.slice(1);
+      setPage(
+        /^(home|dashboard|community|chat[0-5]|match[0-5]|matches|arena|stats(-[a-zA-Z]+)?|predictions|settings|profile|login|signup|room)$/.test(
+          path,
+        )
+          ? path
+          : "home",
+      );
+      window.scrollTo(0, 0);
+      setError("");
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+  const signup = page === "signup";
+  if (
+    (page !== "room" && !["login", "signup"].includes(page)) ||
+    (auth && page !== "room")
+  )
     return (
-      <Centre
+      <Platform
+        page={auth && ["login", "signup"].includes(page) ? "dashboard" : page}
         auth={auth}
-        signOut={() => {
+        logout={() => {
           sessionStorage.removeItem("auth");
-          setSignup(false);
           setAuth(null);
+          location.hash = "home";
         }}
       />
     );
+  if (auth)
+    return (
+      <div className="legacy">
+        <a href="#dashboard">← Dashboard</a>
+        <Centre
+          auth={auth}
+          signOut={() => {
+            sessionStorage.removeItem("auth");
+            location.hash = "home";
+            setAuth(null);
+          }}
+        />
+      </div>
+    );
   return (
     <div className="ground">
+      <a href="#home">← Back to home</a>
       <nav>
         <strong>
           <i />
@@ -149,7 +161,7 @@ export default function Home() {
             Follow live scores, predict the next over and join the fan chat.
           </p>
         </div>
-        <section className="access">
+        <section key={page} className="access">
           <h2>{signup ? "Create account" : "Welcome back"}</h2>
           <p>
             {signup
@@ -167,6 +179,7 @@ export default function Home() {
                 );
                 sessionStorage.setItem("auth", JSON.stringify(result));
                 setAuth(result);
+                location.hash = page === "room" ? "room" : "dashboard";
               });
             }}
           >
@@ -205,7 +218,7 @@ export default function Home() {
               disabled={busy}
               type="button"
               onClick={() => {
-                setSignup(!signup);
+                location.hash = signup ? "login" : "signup";
                 setError("");
               }}
             >

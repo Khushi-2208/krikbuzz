@@ -32,6 +32,9 @@ export async function initialize() {
     "CREATE TABLE IF NOT EXISTS balls(seq INTEGER PRIMARY KEY,data JSONB)",
     "CREATE TABLE IF NOT EXISTS picks(uid INTEGER,game INTEGER,innings INTEGER,overNo INTEGER,bucket TEXT,points INTEGER,PRIMARY KEY(uid,game,innings,overNo))",
     "CREATE TABLE IF NOT EXISTS chat(id SERIAL PRIMARY KEY,uid INTEGER,text TEXT,time BIGINT)",
+    "ALTER TABLE chat ADD COLUMN IF NOT EXISTS room INTEGER DEFAULT -1",
+    "CREATE TABLE IF NOT EXISTS fanvotes(room INTEGER,uid INTEGER,choice INTEGER, PRIMARY KEY(room,uid))",
+    "CREATE TABLE IF NOT EXISTS cheers(mid INTEGER,uid INTEGER,PRIMARY KEY(mid,uid))",
   ])
     await query(statement);
 }

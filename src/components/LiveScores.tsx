@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 import { useState, useEffect } from "react";
 import { Radio } from "lucide-react";
 type Scores = {
@@ -11,7 +11,7 @@ type Scores = {
     score: { inning: string; r: number; w: number; o: number }[];
   }[];
 };
-export function LiveScores() {
+export function LiveScores({ compact = false }: { compact?: boolean }) {
   const [data, setData] = useState<Scores>();
   useEffect(() => {
     let active = true;
@@ -37,6 +37,7 @@ export function LiveScores() {
       clearInterval(timer);
     };
   }, []);
+  if (compact && !data?.matches.length) return null;
   return (
     <section className="real">
       <h2>

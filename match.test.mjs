@@ -102,6 +102,18 @@ test("production API and 50 live clients", { timeout: 45000 }, async (t) => {
     ).token;
     await call("predictions", { ...pick, bucket });
   }
+  const room = "chat?room=1";
+  const message = await call(room, { text: "Great catch" });
+  await call(room, { choice: 0 });
+  await call(room, { choice: 1 });
+  await call(room, { mid: message.id });
+  await call(room, { mid: message.id });
+  const feed = await call(room);
+  assert.equal(feed.messages[0].likes, 1);
+  assert.equal(feed.online, 1);
+  assert.deepEqual(feed.votes, [{ choice: 1, n: 1 }]);
+  assert.equal((await call("chat?room=2")).messages.length, 0);
+  assert.equal((await call("chat")).messages.length, 0);
   token = login.token;
   await call("chat", { text: "idiot" }, 422);
   for (let i = 0; i < 4; i++) await call("chat", { text: "hey" });
