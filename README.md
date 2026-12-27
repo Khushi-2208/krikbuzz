@@ -194,3 +194,13 @@ For a browser check, open `/#dashboard` in a fresh tab, sign in, refresh, sign o
 ## Production
 
 Run `npm run build` followed by `npm start`. Use one long-lived Node.js process with WebSocket upgrades enabled and persistent storage. The simulation queue, socket hub, presence and provider caches are process-local. Multiple replicas require coordination for scoring, rate limits and event distribution. Plan for TLS, authentication throttling, provider budgets and data retention before public deployment.
+
+---
+
+## 15. License
+
+This project is licensed under the **MIT License**.
+
+---
+
+<p align="center"><strong>Made with ❤️ by Khushi</strong></p>
